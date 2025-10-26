@@ -60,6 +60,13 @@ impl fmt::Display for TokenType {
             TokenType::RightParen => write!(f, "RIGHT_PAREN"),
             TokenType::LeftBrace => write!(f, "LEFT_BRACE"),
             TokenType::RightBrace => write!(f, "RIGHT_BRACE"),
+            TokenType::Comma => write!(f, "COMMA"),
+            TokenType::Dot => write!(f, "DOT"),
+            TokenType::Minus => write!(f, "MINUS"),
+            TokenType::Plus => write!(f, "PLUS"),
+            TokenType::Semicolon => write!(f, "SEMICOLON"),
+            TokenType::Slash => write!(f, "SLASH"),
+            TokenType::Star => write!(f, "STAR"),
             TokenType::Equal => write!(f, "EQUAL"),
             TokenType::EOF => write!(f, "EOF"),
             _ => write!(f, "NOT_IMPLEMENTED"),
@@ -108,8 +115,14 @@ impl Scanner {
             ')' => Some(Token::new(TokenType::RightParen, ")", None, self.line)),
             '{' => Some(Token::new(TokenType::LeftBrace, "{", None, self.line)),
             '}' => Some(Token::new(TokenType::RightBrace, "}", None, self.line)),
-            '=' => Some(Token::new(TokenType::Equal, "=", None, self.line)),
+            ',' => Some(Token::new(TokenType::Comma, ",", None, self.line)),
+            '.' => Some(Token::new(TokenType::Dot, ".", None, self.line)),
+            '-' => Some(Token::new(TokenType::Minus, "-", None, self.line)),
+            '+' => Some(Token::new(TokenType::Plus, "+", None, self.line)),
             ';' => Some(Token::new(TokenType::Semicolon, ";", None, self.line)),
+            '/' => Some(Token::new(TokenType::Slash, "/", None, self.line)),
+            '*' => Some(Token::new(TokenType::Star, "*", None, self.line)),
+            '=' => Some(Token::new(TokenType::Equal, "=", None, self.line)),
             _ => None,
         }
     }
@@ -182,6 +195,30 @@ mod tests {
             Token::new(TokenType::LeftBrace, "{", None, 1),
             Token::new(TokenType::RightBrace, "}", None, 1),
             Token::new(TokenType::RightBrace, "}", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let mut tokens = Vec::new();
+        while let Some(token) = scanner.scan_token() {
+            tokens.push(token);
+        }
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_single_char_tokens() {
+        let input = "(){}*.+/-";
+        let expected_output = vec![
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::RightParen, ")", None, 1),
+            Token::new(TokenType::LeftBrace, "{", None, 1),
+            Token::new(TokenType::RightBrace, "}", None, 1),
+            Token::new(TokenType::Star, "*", None, 1),
+            Token::new(TokenType::Dot, ".", None, 1),
+            Token::new(TokenType::Plus, "+", None, 1),
+            Token::new(TokenType::Slash, "/", None, 1),
+            Token::new(TokenType::Minus, "-", None, 1),
         ];
 
         let mut scanner = Scanner::new(input.to_string());
