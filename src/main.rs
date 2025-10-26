@@ -2,6 +2,13 @@ use std::env;
 use std::fmt;
 use std::fs;
 use std::io::{self, Write};
+use thiserror::Error;
+
+#[derive(Error, Debug)]
+enum TokenError {
+    #[error("[line {line}] Error: Unexpected character: {character}")]
+    InvalidToken { line: usize, character: char },
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TokenType {
@@ -93,10 +100,20 @@ impl Token {
     }
 }
 
+impl fmt::Display for Token {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.literal {
+            Some(literal) => write!(f, "{} {} {}", self.token_type, self.lexeme, literal),
+            None => write!(f, "{} {} null", self.token_type, self.lexeme),
+        }
+    }
+}
+
 struct Scanner {
     source: String,
     current: usize,
     line: usize,
+    had_error: bool,
 }
 
 impl Scanner {
@@ -105,25 +122,53 @@ impl Scanner {
             source: source,
             current: 0,
             line: 1,
+            had_error: false,
         }
     }
     fn scan_token(&mut self) -> Option<Token> {
         let c = self.source.chars().nth(self.current)?;
         self.current += 1;
+
+        if c.is_whitespace() {
+            return None;
+        }
+
+        if !c.is_alphanumeric() {
+            match Self::scan_non_alphanumeric(c, self.line) {
+                Ok(tok) => Some(tok),
+                Err(e) => {
+                    eprintln!("{e}");
+                    self.had_error = true;
+                    None
+                }
+            }
+        } else {
+            None
+        }
+    }
+
+    fn is_at_end(&self) -> bool {
+        self.current >= self.source.len()
+    }
+
+    fn scan_non_alphanumeric(c: char, line: usize) -> Result<Token, TokenError> {
         match c {
-            '(' => Some(Token::new(TokenType::LeftParen, "(", None, self.line)),
-            ')' => Some(Token::new(TokenType::RightParen, ")", None, self.line)),
-            '{' => Some(Token::new(TokenType::LeftBrace, "{", None, self.line)),
-            '}' => Some(Token::new(TokenType::RightBrace, "}", None, self.line)),
-            ',' => Some(Token::new(TokenType::Comma, ",", None, self.line)),
-            '.' => Some(Token::new(TokenType::Dot, ".", None, self.line)),
-            '-' => Some(Token::new(TokenType::Minus, "-", None, self.line)),
-            '+' => Some(Token::new(TokenType::Plus, "+", None, self.line)),
-            ';' => Some(Token::new(TokenType::Semicolon, ";", None, self.line)),
-            '/' => Some(Token::new(TokenType::Slash, "/", None, self.line)),
-            '*' => Some(Token::new(TokenType::Star, "*", None, self.line)),
-            '=' => Some(Token::new(TokenType::Equal, "=", None, self.line)),
-            _ => None,
+            '(' => Ok(Token::new(TokenType::LeftParen, "(", None, line)),
+            ')' => Ok(Token::new(TokenType::RightParen, ")", None, line)),
+            '{' => Ok(Token::new(TokenType::LeftBrace, "{", None, line)),
+            '}' => Ok(Token::new(TokenType::RightBrace, "}", None, line)),
+            ',' => Ok(Token::new(TokenType::Comma, ",", None, line)),
+            '.' => Ok(Token::new(TokenType::Dot, ".", None, line)),
+            '-' => Ok(Token::new(TokenType::Minus, "-", None, line)),
+            '+' => Ok(Token::new(TokenType::Plus, "+", None, line)),
+            ';' => Ok(Token::new(TokenType::Semicolon, ";", None, line)),
+            '/' => Ok(Token::new(TokenType::Slash, "/", None, line)),
+            '*' => Ok(Token::new(TokenType::Star, "*", None, line)),
+            '=' => Ok(Token::new(TokenType::Equal, "=", None, line)),
+            _ => Err(TokenError::InvalidToken {
+                line: line,
+                character: c,
+            }),
         }
     }
 }
@@ -148,15 +193,21 @@ fn main() {
                 String::new()
             });
 
-            // Uncomment this block to pass the first stage
-            if !file_contents.is_empty() {
-                let mut scanner = Scanner::new(file_contents);
-                while let Some(token) = scanner.scan_token() {
-                    println!("{} {} null", token.token_type, token.lexeme);
+            let mut tokens = Vec::new();
+            let is_file_empty = file_contents.is_empty();
+            let mut scanner = Scanner::new(file_contents);
+            if !is_file_empty {
+                while !scanner.is_at_end() {
+                    if let Some(token) = scanner.scan_token() {
+                        tokens.push(token);
+                    }
                 }
-                println!("EOF  null");
-            } else {
-                println!("EOF  null");
+            }
+
+            tokens.push(Token::new(TokenType::EOF, "", None, scanner.line));
+
+            for token in tokens {
+                println!("{}", token);
             }
         }
         _ => {
@@ -225,6 +276,28 @@ mod tests {
         let mut tokens = Vec::new();
         while let Some(token) = scanner.scan_token() {
             tokens.push(token);
+        }
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_bad_tokens() {
+        let input = ",.$(#$$$$&&&((";
+        let expected_output = vec![
+            Token::new(TokenType::Comma, ",", None, 1),
+            Token::new(TokenType::Dot, ".", None, 1),
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::LeftParen, "(", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let mut tokens = Vec::new();
+        while !scanner.is_at_end() {
+            if let Some(token) = scanner.scan_token() {
+                tokens.push(token);
+            }
         }
 
         assert_eq!(tokens, expected_output);
