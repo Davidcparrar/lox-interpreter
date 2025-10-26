@@ -147,6 +147,14 @@ impl Scanner {
         }
     }
 
+    fn peek_one(&self) -> Option<char> {
+        if self.is_at_end() {
+            None
+        } else {
+            Some(self.source.chars().nth(self.current + 1).unwrap())
+        }
+    }
+
     fn is_at_end(&self) -> bool {
         self.current >= self.source.len()
     }
@@ -165,6 +173,9 @@ impl Scanner {
             '/' => Ok(Token::new(TokenType::Slash, "/", None, line)),
             '*' => Ok(Token::new(TokenType::Star, "*", None, line)),
             '=' => Ok(Token::new(TokenType::Equal, "=", None, line)),
+            '!' => Ok(Token::new(TokenType::Bang, "!", None, line)),
+            '>' => Ok(Token::new(TokenType::Greater, ">", None, line)),
+            '<' => Ok(Token::new(TokenType::Less, "<", None, line)),
             _ => Err(TokenError::InvalidToken {
                 line: line,
                 character: c,
