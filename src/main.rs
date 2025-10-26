@@ -55,7 +55,13 @@ enum TokenType {
 }
 impl fmt::Display for TokenType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> fmt::Result {
-        std::fmt::Debug::fmt(self, f)
+        match self {
+            TokenType::LeftParen => write!(f, "LEFT_PAREN"),
+            TokenType::RightParen => write!(f, "RIGHT_PAREN"),
+            TokenType::Equal => write!(f, "EQUAL"),
+            TokenType::EOF => write!(f, "EOF"),
+            _ => write!(f, "NOT_IMPLEMENTED"),
+        }
     }
 }
 
