@@ -1,6 +1,109 @@
 use std::env;
+use std::fmt;
 use std::fs;
 use std::io::{self, Write};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TokenType {
+    // Single-character tokens.
+    LeftParen,
+    RightParen,
+    LeftBrace,
+    RightBrace,
+    Comma,
+    Dot,
+    Minus,
+    Plus,
+    Semicolon,
+    Slash,
+    Star,
+
+    // One or two character tokens.
+    Bang,
+    BangEqual,
+    Equal,
+    EqualEqual,
+    Greater,
+    GreaterEqual,
+    Less,
+    LessEqual,
+
+    // Literals.
+    Identifier,
+    String,
+    Number,
+
+    // Keywords.
+    And,
+    Class,
+    Else,
+    False,
+    Fun,
+    For,
+    If,
+    Nil,
+    Or,
+    Print,
+    Return,
+    Super,
+    This,
+    True,
+    Var,
+    While,
+
+    EOF,
+}
+impl fmt::Display for TokenType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> fmt::Result {
+        std::fmt::Debug::fmt(self, f)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Token {
+    token_type: TokenType,
+    lexeme: String,
+    literal: Option<String>,
+    line: usize,
+}
+
+impl Token {
+    fn new(token_type: TokenType, lexeme: &str, literal: Option<String>, line: usize) -> Self {
+        Token {
+            token_type,
+            lexeme: lexeme.to_string(),
+            literal,
+            line,
+        }
+    }
+}
+
+struct Scanner {
+    source: String,
+    current: usize,
+    line: usize,
+}
+
+impl Scanner {
+    fn new(source: String) -> Self {
+        Scanner {
+            source: source,
+            current: 0,
+            line: 1,
+        }
+    }
+    fn scan_token(&mut self) -> Option<Token> {
+        let c = self.source.chars().nth(self.current)?;
+        self.current += 1;
+        match c {
+            '(' => Some(Token::new(TokenType::LeftParen, "(", None, self.line)),
+            ')' => Some(Token::new(TokenType::RightParen, ")", None, self.line)),
+            '=' => Some(Token::new(TokenType::Equal, "=", None, self.line)),
+            ';' => Some(Token::new(TokenType::Semicolon, ";", None, self.line)),
+            _ => None,
+        }
+    }
+}
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -24,8 +127,10 @@ fn main() {
 
             // Uncomment this block to pass the first stage
             if !file_contents.is_empty() {
-                panic!("Scanner not implemented");
-            } else {
+                let mut scanner = Scanner::new(file_contents);
+                while let Some(token) = scanner.scan_token() {
+                    println!("{} {}", token.token_type, token.lexeme);
+                }
                 println!("EOF  null"); // Placeholder, replace this line when implementing the scanner
             }
         }
@@ -33,5 +138,27 @@ fn main() {
             writeln!(io::stderr(), "Unknown command: {}", command).unwrap();
             return;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn test_tokenization() {
+        let input = "(()";
+        let expected_output = vec![
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::RightParen, ")", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let mut tokens = Vec::new();
+        while let Some(token) = scanner.scan_token() {
+            tokens.push(token);
+        }
+
+        assert_eq!(tokens, expected_output);
     }
 }
