@@ -137,7 +137,9 @@ fn main() {
                 while let Some(token) = scanner.scan_token() {
                     println!("{} {} null", token.token_type, token.lexeme);
                 }
-                println!("EOF  null"); // Placeholder, replace this line when implementing the scanner
+                println!("EOF  null");
+            } else {
+                println!("EOF  null");
             }
         }
         _ => {
