@@ -129,7 +129,7 @@ fn main() {
             if !file_contents.is_empty() {
                 let mut scanner = Scanner::new(file_contents);
                 while let Some(token) = scanner.scan_token() {
-                    println!("{} {}", token.token_type, token.lexeme, "null");
+                    println!("{} {} null", token.token_type, token.lexeme);
                 }
                 println!("EOF  null"); // Placeholder, replace this line when implementing the scanner
             }
