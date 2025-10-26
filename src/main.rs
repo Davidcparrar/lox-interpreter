@@ -58,6 +58,8 @@ impl fmt::Display for TokenType {
         match self {
             TokenType::LeftParen => write!(f, "LEFT_PAREN"),
             TokenType::RightParen => write!(f, "RIGHT_PAREN"),
+            TokenType::LeftBrace => write!(f, "LEFT_BRACE"),
+            TokenType::RightBrace => write!(f, "RIGHT_BRACE"),
             TokenType::Equal => write!(f, "EQUAL"),
             TokenType::EOF => write!(f, "EOF"),
             _ => write!(f, "NOT_IMPLEMENTED"),
@@ -104,6 +106,8 @@ impl Scanner {
         match c {
             '(' => Some(Token::new(TokenType::LeftParen, "(", None, self.line)),
             ')' => Some(Token::new(TokenType::RightParen, ")", None, self.line)),
+            '{' => Some(Token::new(TokenType::LeftBrace, "{", None, self.line)),
+            '}' => Some(Token::new(TokenType::RightBrace, "}", None, self.line)),
             '=' => Some(Token::new(TokenType::Equal, "=", None, self.line)),
             ';' => Some(Token::new(TokenType::Semicolon, ";", None, self.line)),
             _ => None,
@@ -153,12 +157,31 @@ fn main() {
 mod tests {
     use super::*;
     #[test]
-    fn test_tokenization() {
+    fn test_tokenization_paren() {
         let input = "(()";
         let expected_output = vec![
             Token::new(TokenType::LeftParen, "(", None, 1),
             Token::new(TokenType::LeftParen, "(", None, 1),
             Token::new(TokenType::RightParen, ")", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let mut tokens = Vec::new();
+        while let Some(token) = scanner.scan_token() {
+            tokens.push(token);
+        }
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_tokenization_brace() {
+        let input = "{{}}";
+        let expected_output = vec![
+            Token::new(TokenType::LeftBrace, "{", None, 1),
+            Token::new(TokenType::LeftBrace, "{", None, 1),
+            Token::new(TokenType::RightBrace, "}", None, 1),
+            Token::new(TokenType::RightBrace, "}", None, 1),
         ];
 
         let mut scanner = Scanner::new(input.to_string());
