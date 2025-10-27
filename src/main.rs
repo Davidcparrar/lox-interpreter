@@ -78,6 +78,10 @@ impl fmt::Display for TokenType {
             TokenType::EqualEqual => write!(f, "EQUAL_EQUAL"),
             TokenType::Bang => write!(f, "BANG"),
             TokenType::BangEqual => write!(f, "BANG_EQUAL"),
+            TokenType::Greater => write!(f, "GREATER"),
+            TokenType::GreaterEqual => write!(f, "GREATER_EQUAL"),
+            TokenType::Less => write!(f, "LESS"),
+            TokenType::LessEqual => write!(f, "LESS_EQUAL"),
             TokenType::EOF => write!(f, "EOF"),
             _ => write!(f, "NOT_IMPLEMENTED"),
         }
@@ -172,6 +176,25 @@ impl Scanner {
         }
     }
 
+    fn match_two_char(
+        &mut self,
+        expected: char,
+        single: TokenType,
+        double: TokenType,
+        single_char: char,
+        line: usize,
+    ) -> Result<Token, TokenError> {
+        if self.if_match_advance(expected) {
+            Ok(Token::new(
+                double,
+                &format!("{}{}", single_char, expected),
+                None,
+                line,
+            ))
+        } else {
+            Ok(Token::new(single, &single_char.to_string(), None, line))
+        }
+    }
     fn scan_non_alphanumeric(&mut self, c: char, line: usize) -> Result<Token, TokenError> {
         match c {
             '(' => Ok(Token::new(TokenType::LeftParen, "(", None, line)),
@@ -185,22 +208,11 @@ impl Scanner {
             ';' => Ok(Token::new(TokenType::Semicolon, ";", None, line)),
             '/' => Ok(Token::new(TokenType::Slash, "/", None, line)),
             '*' => Ok(Token::new(TokenType::Star, "*", None, line)),
-            '=' => {
-                if self.if_match_advance('=') {
-                    Ok(Token::new(TokenType::EqualEqual, "==", None, line))
-                } else {
-                    Ok(Token::new(TokenType::Equal, "=", None, line))
-                }
-            }
-            '!' => {
-                if self.if_match_advance('=') {
-                    Ok(Token::new(TokenType::BangEqual, "!=", None, line))
-                } else {
-                    Ok(Token::new(TokenType::Bang, "!", None, line))
-                }
-            }
-            '>' => Ok(Token::new(TokenType::Greater, ">", None, line)),
-            '<' => Ok(Token::new(TokenType::Less, "<", None, line)),
+            '=' => self.match_two_char('=', TokenType::Equal, TokenType::EqualEqual, '=', line),
+            '!' => self.match_two_char('=', TokenType::Bang, TokenType::BangEqual, '!', line),
+            '>' => self.match_two_char('=', TokenType::Greater, TokenType::GreaterEqual, '>', line),
+            '<' => self.match_two_char('=', TokenType::Less, TokenType::LessEqual, '<', line),
+
             _ => Err(TokenError::InvalidToken {
                 line: line,
                 character: c,
@@ -345,12 +357,14 @@ mod tests {
 
     #[test]
     fn test_double_char_tokens() {
-        let input = "==/==!=";
+        let input = "==/==!=>=<=";
         let expected_output = vec![
             Token::new(TokenType::EqualEqual, "==", None, 1),
             Token::new(TokenType::Slash, "/", None, 1),
             Token::new(TokenType::EqualEqual, "==", None, 1),
             Token::new(TokenType::BangEqual, "!=", None, 1),
+            Token::new(TokenType::GreaterEqual, ">=", None, 1),
+            Token::new(TokenType::LessEqual, "<=", None, 1),
         ];
 
         let mut scanner = Scanner::new(input.to_string());
