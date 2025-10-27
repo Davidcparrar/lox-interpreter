@@ -75,6 +75,7 @@ impl fmt::Display for TokenType {
             TokenType::Slash => write!(f, "SLASH"),
             TokenType::Star => write!(f, "STAR"),
             TokenType::Equal => write!(f, "EQUAL"),
+            TokenType::EqualEqual => write!(f, "EQUAL_EQUAL"),
             TokenType::EOF => write!(f, "EOF"),
             _ => write!(f, "NOT_IMPLEMENTED"),
         }
@@ -125,6 +126,7 @@ impl Scanner {
             had_error: false,
         }
     }
+
     fn scan_token(&mut self) -> Option<Token> {
         let c = self.source.chars().nth(self.current)?;
         self.current += 1;
@@ -134,7 +136,7 @@ impl Scanner {
         }
 
         if !c.is_alphanumeric() {
-            match Self::scan_non_alphanumeric(c, self.line) {
+            match self.scan_non_alphanumeric(c, self.line) {
                 Ok(tok) => Some(tok),
                 Err(e) => {
                     eprintln!("{e}");
@@ -151,7 +153,7 @@ impl Scanner {
         if self.is_at_end() {
             None
         } else {
-            Some(self.source.chars().nth(self.current + 1).unwrap())
+            Some(self.source.chars().nth(self.current)?)
         }
     }
 
@@ -159,7 +161,16 @@ impl Scanner {
         self.current >= self.source.len()
     }
 
-    fn scan_non_alphanumeric(c: char, line: usize) -> Result<Token, TokenError> {
+    fn if_match_advance(&mut self, expected: char) -> bool {
+        if self.peek_one() == Some(expected) {
+            self.current += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn scan_non_alphanumeric(&mut self, c: char, line: usize) -> Result<Token, TokenError> {
         match c {
             '(' => Ok(Token::new(TokenType::LeftParen, "(", None, line)),
             ')' => Ok(Token::new(TokenType::RightParen, ")", None, line)),
@@ -172,7 +183,13 @@ impl Scanner {
             ';' => Ok(Token::new(TokenType::Semicolon, ";", None, line)),
             '/' => Ok(Token::new(TokenType::Slash, "/", None, line)),
             '*' => Ok(Token::new(TokenType::Star, "*", None, line)),
-            '=' => Ok(Token::new(TokenType::Equal, "=", None, line)),
+            '=' => {
+                if self.if_match_advance('=') {
+                    Ok(Token::new(TokenType::EqualEqual, "==", None, line))
+                } else {
+                    Ok(Token::new(TokenType::Equal, "=", None, line))
+                }
+            }
             '!' => Ok(Token::new(TokenType::Bang, "!", None, line)),
             '>' => Ok(Token::new(TokenType::Greater, ">", None, line)),
             '<' => Ok(Token::new(TokenType::Less, "<", None, line)),
@@ -313,6 +330,24 @@ mod tests {
             if let Some(token) = scanner.scan_token() {
                 tokens.push(token);
             }
+        }
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_double_char_tokens() {
+        let input = "==!==";
+        let expected_output = vec![
+            Token::new(TokenType::EqualEqual, "==", None, 1),
+            Token::new(TokenType::Bang, "!", None, 1),
+            Token::new(TokenType::EqualEqual, "==", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let mut tokens = Vec::new();
+        while let Some(token) = scanner.scan_token() {
+            tokens.push(token);
         }
 
         assert_eq!(tokens, expected_output);
