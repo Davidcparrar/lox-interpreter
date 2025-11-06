@@ -93,7 +93,7 @@ impl Scanner {
 
             return Ok(Token::new(
                 TokenType::String,
-                literal.clone().as_str(),
+                format!("\"{}\"", literal.clone()).as_str(),
                 Some(literal),
                 self.line,
             ));
