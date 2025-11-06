@@ -25,10 +25,14 @@ impl Scanner {
         self.had_error
     }
     fn scan_token(&mut self) -> Option<Token> {
-        dbg!("Scanning token at {}", self.current);
-
         let c = self.source.chars().nth(self.current)?;
+        dbg!((c, self.current));
         self.current += 1;
+
+        if c == '\n' {
+            self.line += 1;
+            return None;
+        }
 
         if c.is_whitespace() {
             dbg!("Skipping whitespace");
@@ -65,6 +69,7 @@ impl Scanner {
             dbg!(self.current, self.peek_one().unwrap_or('~'));
             self.current += 1;
         }
+        self.line += 1;
     }
 
     fn peek_one(&self) -> Option<char> {
@@ -249,9 +254,25 @@ mod tests {
         (/)"
         .to_string();
         let expected_output = vec![
+            Token::new(TokenType::LeftParen, "(", None, 3),
+            Token::new(TokenType::Slash, "/", None, 3),
+            Token::new(TokenType::RightParen, ")", None, 3),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_multiline() {
+        let input = "# (
+            )   @"
+            .to_string();
+        let expected_output = vec![
             Token::new(TokenType::LeftParen, "(", None, 1),
-            Token::new(TokenType::Slash, "/", None, 1),
-            Token::new(TokenType::RightParen, ")", None, 1),
+            Token::new(TokenType::RightParen, ")", None, 2),
         ];
 
         let mut scanner = Scanner::new(input.to_string());
