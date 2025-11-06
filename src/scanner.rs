@@ -60,8 +60,18 @@ impl<'a> Scanner<'a> {
         }
 
         if c == '"' {
-            dbg!("Found string");
             match self.find_literal() {
+                Ok(tok) => return Some(tok),
+                Err(e) => {
+                    eprintln!("{e}");
+                    self.had_error = true;
+                    return None;
+                }
+            }
+        }
+
+        if c.is_numeric() {
+            match self.scan_number() {
                 Ok(tok) => return Some(tok),
                 Err(e) => {
                     eprintln!("{e}");
@@ -82,6 +92,27 @@ impl<'a> Scanner<'a> {
             }
         } else {
             None
+        }
+    }
+
+    fn scan_number(&mut self) -> Result<Token<'a>, TokenError> {
+        // `self.current` is at the first char *after* the opening quote.
+        let start_char = self.current;
+        let found = self.advance_until_whitespace();
+        dbg!(start_char);
+        dbg!(found);
+        dbg!(self.current);
+
+        if found {
+            // Inner content is from start_char .. self.current (char positions)
+            let inner_start = self.byte_index_at_char(start_char - 1);
+            let inner_end = self.byte_index_at_char(self.current);
+            let inner: &'a str = &self.source[inner_start..inner_end];
+
+            dbg!(inner);
+            Ok(Token::new(TokenType::Number, inner, Some(inner), self.line))
+        } else {
+            Err(TokenError::UnterminatedString { line: self.line })
         }
     }
 
@@ -112,7 +143,7 @@ impl<'a> Scanner<'a> {
                 self.line,
             ))
         } else {
-            Err(TokenError::UnterminatedString { line: self.line })
+            Err(TokenError::UndefinedNumber { line: self.line })
         }
     }
 
@@ -126,6 +157,13 @@ impl<'a> Scanner<'a> {
         } else {
             true
         }
+    }
+    fn advance_until_whitespace(&mut self) -> bool {
+        while !self.is_at_end() && !self.peek_one().unwrap_or('~').is_whitespace() {
+            dbg!(self.current, self.peek_one().unwrap_or('~'));
+            self.current += 1;
+        }
+        true
     }
 
     fn peek_one(&self) -> Option<char> {
@@ -357,6 +395,28 @@ mod tests {
             Some("Hello, world!"),
             1,
         )];
+
+        let mut scanner = Scanner::new(&input);
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_number_literal() {
+        let input = "123".to_string();
+        let expected_output = vec![Token::new(TokenType::Number, "123", Some("123"), 1)];
+
+        let mut scanner = Scanner::new(&input);
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_number_literal_with_decimal() {
+        let input = "123.456".to_string();
+        let expected_output = vec![Token::new(TokenType::Number, "123.456", Some("123.456"), 1)];
 
         let mut scanner = Scanner::new(&input);
         let tokens = scanner.run().unwrap();

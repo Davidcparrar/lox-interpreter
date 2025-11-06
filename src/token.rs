@@ -73,6 +73,7 @@ impl fmt::Display for TokenType {
             TokenType::Less => write!(f, "LESS"),
             TokenType::LessEqual => write!(f, "LESS_EQUAL"),
             TokenType::String => write!(f, "STRING"),
+            TokenType::Number => write!(f, "NUMBER"),
             TokenType::EOF => write!(f, "EOF"),
             _ => write!(f, "NOT_IMPLEMENTED"),
         }
@@ -107,7 +108,16 @@ impl fmt::Display for Token<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.literal {
             Some(literal) => match self.token_type {
-                TokenType::String => write!(f, "STRING \"{}\" {}", literal, self.lexeme),
+                TokenType::String => {
+                    write!(f, "{} \"{}\" {}", self.token_type, literal, self.lexeme)
+                }
+                TokenType::Number => {
+                    if self.lexeme.contains(".") {
+                        write!(f, "{} {} {}", self.token_type, literal, self.lexeme)
+                    } else {
+                        write!(f, "{} {} {}.0", self.token_type, literal, self.lexeme)
+                    }
+                }
                 _ => write!(f, "{} {} {}", self.token_type, self.lexeme, literal),
             },
             None => write!(f, "{} {} null", self.token_type, self.lexeme),
@@ -128,5 +138,11 @@ mod tests {
 
         let token = Token::new(TokenType::EOF, "", None, 1);
         assert_eq!(format!("{}", token), "EOF  null");
+
+        let token = Token::new(TokenType::Number, "123", Some("123"), 1);
+        assert_eq!(format!("{}", token), "NUMBER 123 123.0");
+
+        let token = Token::new(TokenType::Number, "123.456", Some("123.456"), 1);
+        assert_eq!(format!("{}", token), "NUMBER 123.456 123.456");
     }
 }
