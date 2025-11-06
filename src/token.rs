@@ -80,29 +80,53 @@ impl fmt::Display for TokenType {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Token {
+pub struct Token<'a> {
     token_type: TokenType,
-    lexeme: String,
-    literal: Option<String>,
+    lexeme: &'a str,
+    literal: Option<&'a str>,
     line: usize,
 }
 
-impl Token {
-    pub fn new(token_type: TokenType, lexeme: &str, literal: Option<String>, line: usize) -> Self {
+impl<'a> Token<'a> {
+    pub fn new(
+        token_type: TokenType,
+        lexeme: &'a str,
+        literal: Option<&'a str>,
+        line: usize,
+    ) -> Self {
         Token {
             token_type,
-            lexeme: lexeme.to_string(),
+            lexeme: lexeme,
             literal,
             line,
         }
     }
 }
 
-impl fmt::Display for Token {
+impl fmt::Display for Token<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.literal {
-            Some(literal) => write!(f, "{} {} {}", self.token_type, self.lexeme, literal),
+            Some(literal) => match self.token_type {
+                TokenType::String => write!(f, "STRING \"{}\" {}", literal, self.lexeme),
+                _ => write!(f, "{} {} {}", self.token_type, self.lexeme, literal),
+            },
             None => write!(f, "{} {} null", self.token_type, self.lexeme),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn test_token_display() {
+        let token = Token::new(TokenType::LeftParen, "(", None, 1);
+        assert_eq!(format!("{}", token), "LEFT_PAREN ( null");
+
+        let token = Token::new(TokenType::String, "hello", Some("hello"), 1);
+        assert_eq!(format!("{}", token), "STRING \"hello\" hello");
+
+        let token = Token::new(TokenType::EOF, "", None, 1);
+        assert_eq!(format!("{}", token), "EOF  null");
     }
 }
