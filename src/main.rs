@@ -26,7 +26,8 @@ fn main() {
 
             let mut tokens = Vec::new();
             let is_file_empty = file_contents.is_empty();
-            let mut scanner = Scanner::new(file_contents);
+            let mut scanner = Scanner::new(file_contents.clone());
+            dbg!(file_contents);
             if !is_file_empty {
                 tokens = scanner.run().unwrap();
             }
