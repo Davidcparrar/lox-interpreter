@@ -134,11 +134,25 @@ impl Scanner {
     }
 
     fn scan_token(&mut self) -> Option<Token> {
+        dbg!("Scanning token at {}", self.current);
+
         let c = self.source.chars().nth(self.current)?;
         self.current += 1;
 
         if c.is_whitespace() {
+            dbg!("Skipping whitespace");
             return None;
+        }
+
+        if c == '/' {
+            dbg!("Found slash");
+            if self.peek_one() == Some('/') {
+                dbg!("Found Comment");
+                self.advance_until('\n');
+                dbg!(self.current);
+                return None;
+            }
+            dbg!("Is not a comment");
         }
 
         if !c.is_alphanumeric() {
@@ -152,6 +166,13 @@ impl Scanner {
             }
         } else {
             None
+        }
+    }
+
+    fn advance_until(&mut self, delimiter: char) {
+        while !self.is_at_end() && self.peek_one() != Some(delimiter) {
+            dbg!(self.current, self.peek_one().unwrap_or('~'));
+            self.current += 1;
         }
     }
 
@@ -212,12 +233,21 @@ impl Scanner {
             '!' => self.match_two_char('=', TokenType::Bang, TokenType::BangEqual, '!', line),
             '>' => self.match_two_char('=', TokenType::Greater, TokenType::GreaterEqual, '>', line),
             '<' => self.match_two_char('=', TokenType::Less, TokenType::LessEqual, '<', line),
-
             _ => Err(TokenError::InvalidToken {
                 line: line,
                 character: c,
             }),
         }
+    }
+
+    fn run(&mut self) -> Result<Vec<Token>, TokenError> {
+        let mut tokens = Vec::new();
+        while !self.is_at_end() {
+            if let Some(token) = self.scan_token() {
+                tokens.push(token);
+            }
+        }
+        Ok(tokens)
     }
 }
 
@@ -245,11 +275,7 @@ fn main() {
             let is_file_empty = file_contents.is_empty();
             let mut scanner = Scanner::new(file_contents);
             if !is_file_empty {
-                while !scanner.is_at_end() {
-                    if let Some(token) = scanner.scan_token() {
-                        tokens.push(token);
-                    }
-                }
+                tokens = scanner.run().unwrap();
             }
 
             tokens.push(Token::new(TokenType::EOF, "", None, scanner.line));
@@ -282,10 +308,7 @@ mod tests {
         ];
 
         let mut scanner = Scanner::new(input.to_string());
-        let mut tokens = Vec::new();
-        while let Some(token) = scanner.scan_token() {
-            tokens.push(token);
-        }
+        let tokens = scanner.run().unwrap();
 
         assert_eq!(tokens, expected_output);
     }
@@ -301,10 +324,7 @@ mod tests {
         ];
 
         let mut scanner = Scanner::new(input.to_string());
-        let mut tokens = Vec::new();
-        while let Some(token) = scanner.scan_token() {
-            tokens.push(token);
-        }
+        let tokens = scanner.run().unwrap();
 
         assert_eq!(tokens, expected_output);
     }
@@ -325,10 +345,7 @@ mod tests {
         ];
 
         let mut scanner = Scanner::new(input.to_string());
-        let mut tokens = Vec::new();
-        while let Some(token) = scanner.scan_token() {
-            tokens.push(token);
-        }
+        let tokens = scanner.run().unwrap();
 
         assert_eq!(tokens, expected_output);
     }
@@ -345,12 +362,7 @@ mod tests {
         ];
 
         let mut scanner = Scanner::new(input.to_string());
-        let mut tokens = Vec::new();
-        while !scanner.is_at_end() {
-            if let Some(token) = scanner.scan_token() {
-                tokens.push(token);
-            }
-        }
+        let tokens = scanner.run().unwrap();
 
         assert_eq!(tokens, expected_output);
     }
@@ -368,10 +380,35 @@ mod tests {
         ];
 
         let mut scanner = Scanner::new(input.to_string());
-        let mut tokens = Vec::new();
-        while let Some(token) = scanner.scan_token() {
-            tokens.push(token);
-        }
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_comment() {
+        let input = "// This is a comment";
+        let expected_output = Vec::new();
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_comments_with_newline() {
+        let input = "\
+        // This is a comment
+        (/)"
+        .to_string();
+        let expected_output = vec![
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::Slash, "/", None, 1),
+            Token::new(TokenType::RightParen, ")", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
 
         assert_eq!(tokens, expected_output);
     }
