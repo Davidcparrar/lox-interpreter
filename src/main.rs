@@ -1,5 +1,5 @@
-use lox_interpreter::scanner::Scanner;
-use lox_interpreter::token::{Token, TokenType};
+use codecrafters_interpreter::scanner::Scanner;
+use codecrafters_interpreter::token::{Token, TokenType};
 use std::env;
 use std::fs;
 use std::io::{self, Write};
