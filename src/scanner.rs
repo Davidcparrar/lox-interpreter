@@ -50,6 +50,18 @@ impl Scanner {
             // dbg!("Is not a comment");
         }
 
+        if c == '"' {
+            dbg!("Found string");
+            match self.find_literal() {
+                Ok(tok) => return Some(tok),
+                Err(e) => {
+                    eprintln!("{e}");
+                    self.had_error = true;
+                    return None;
+                }
+            }
+        }
+
         if !c.is_alphanumeric() {
             match self.scan_non_alphanumeric(c, self.line) {
                 Ok(tok) => Some(tok),
@@ -64,12 +76,41 @@ impl Scanner {
         }
     }
 
-    fn advance_until(&mut self, delimiter: char) {
+    fn find_literal(&mut self) -> Result<Token, TokenError> {
+        let start = self.current;
+        let found = self.advance_until('"');
+
+        if found {
+            let literal: String = self
+                .source
+                .chars()
+                .skip(start)
+                .take(self.current - start)
+                .collect();
+
+            // Skip the closing quote
+            self.current += 1;
+
+            return Ok(Token::new(
+                TokenType::String,
+                literal.clone().as_str(),
+                Some(literal),
+                self.line,
+            ));
+        } else {
+            return Err(TokenError::UnterminatedString { line: self.line });
+        }
+    }
+    fn advance_until(&mut self, delimiter: char) -> bool {
         while !self.is_at_end() && self.peek_one() != Some(delimiter) {
             // dbg!(self.current, self.peek_one().unwrap_or('~'));
             self.current += 1;
         }
-        // self.line += 1;
+        if self.is_at_end() {
+            false
+        } else {
+            true
+        }
     }
 
     fn peek_one(&self) -> Option<char> {
@@ -273,6 +314,23 @@ mod tests {
             Token::new(TokenType::LeftParen, "(", None, 1),
             Token::new(TokenType::RightParen, ")", None, 2),
         ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_string_literal() {
+        let input = "\"Hello, world!\"".to_string();
+        dbg!(&input);
+        let expected_output = vec![Token::new(
+            TokenType::String,
+            "Hello, world!",
+            Some(String::from("Hello, world!")),
+            1,
+        )];
 
         let mut scanner = Scanner::new(input.to_string());
         let tokens = scanner.run().unwrap();

@@ -72,6 +72,7 @@ impl fmt::Display for TokenType {
             TokenType::GreaterEqual => write!(f, "GREATER_EQUAL"),
             TokenType::Less => write!(f, "LESS"),
             TokenType::LessEqual => write!(f, "LESS_EQUAL"),
+            TokenType::String => write!(f, "STRING"),
             TokenType::EOF => write!(f, "EOF"),
             _ => write!(f, "NOT_IMPLEMENTED"),
         }
