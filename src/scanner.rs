@@ -1,0 +1,262 @@
+use crate::error::TokenError;
+use crate::token::{Token, TokenType};
+
+pub struct Scanner {
+    source: String,
+    current: usize,
+    pub line: usize,
+    pub had_error: bool,
+}
+
+impl Scanner {
+    pub fn new(source: String) -> Self {
+        Scanner {
+            source: source,
+            current: 0,
+            line: 1,
+            had_error: false,
+        }
+    }
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    pub fn had_error(&self) -> bool {
+        self.had_error
+    }
+    fn scan_token(&mut self) -> Option<Token> {
+        dbg!("Scanning token at {}", self.current);
+
+        let c = self.source.chars().nth(self.current)?;
+        self.current += 1;
+
+        if c.is_whitespace() {
+            dbg!("Skipping whitespace");
+            return None;
+        }
+
+        if c == '/' {
+            dbg!("Found slash");
+            if self.peek_one() == Some('/') {
+                dbg!("Found Comment");
+                self.advance_until('\n');
+                dbg!(self.current);
+                return None;
+            }
+            dbg!("Is not a comment");
+        }
+
+        if !c.is_alphanumeric() {
+            match self.scan_non_alphanumeric(c, self.line) {
+                Ok(tok) => Some(tok),
+                Err(e) => {
+                    eprintln!("{e}");
+                    self.had_error = true;
+                    None
+                }
+            }
+        } else {
+            None
+        }
+    }
+
+    fn advance_until(&mut self, delimiter: char) {
+        while !self.is_at_end() && self.peek_one() != Some(delimiter) {
+            dbg!(self.current, self.peek_one().unwrap_or('~'));
+            self.current += 1;
+        }
+    }
+
+    fn peek_one(&self) -> Option<char> {
+        if self.is_at_end() {
+            None
+        } else {
+            Some(self.source.chars().nth(self.current)?)
+        }
+    }
+
+    fn is_at_end(&self) -> bool {
+        self.current >= self.source.len()
+    }
+
+    fn if_match_advance(&mut self, expected: char) -> bool {
+        if self.peek_one() == Some(expected) {
+            self.current += 1;
+            true
+        } else {
+            false
+        }
+    }
+
+    fn match_two_char(
+        &mut self,
+        expected: char,
+        single: TokenType,
+        double: TokenType,
+        single_char: char,
+        line: usize,
+    ) -> Result<Token, TokenError> {
+        if self.if_match_advance(expected) {
+            Ok(Token::new(
+                double,
+                &format!("{}{}", single_char, expected),
+                None,
+                line,
+            ))
+        } else {
+            Ok(Token::new(single, &single_char.to_string(), None, line))
+        }
+    }
+    fn scan_non_alphanumeric(&mut self, c: char, line: usize) -> Result<Token, TokenError> {
+        match c {
+            '(' => Ok(Token::new(TokenType::LeftParen, "(", None, line)),
+            ')' => Ok(Token::new(TokenType::RightParen, ")", None, line)),
+            '{' => Ok(Token::new(TokenType::LeftBrace, "{", None, line)),
+            '}' => Ok(Token::new(TokenType::RightBrace, "}", None, line)),
+            ',' => Ok(Token::new(TokenType::Comma, ",", None, line)),
+            '.' => Ok(Token::new(TokenType::Dot, ".", None, line)),
+            '-' => Ok(Token::new(TokenType::Minus, "-", None, line)),
+            '+' => Ok(Token::new(TokenType::Plus, "+", None, line)),
+            ';' => Ok(Token::new(TokenType::Semicolon, ";", None, line)),
+            '/' => Ok(Token::new(TokenType::Slash, "/", None, line)),
+            '*' => Ok(Token::new(TokenType::Star, "*", None, line)),
+            '=' => self.match_two_char('=', TokenType::Equal, TokenType::EqualEqual, '=', line),
+            '!' => self.match_two_char('=', TokenType::Bang, TokenType::BangEqual, '!', line),
+            '>' => self.match_two_char('=', TokenType::Greater, TokenType::GreaterEqual, '>', line),
+            '<' => self.match_two_char('=', TokenType::Less, TokenType::LessEqual, '<', line),
+            _ => Err(TokenError::InvalidToken {
+                line: line,
+                character: c,
+            }),
+        }
+    }
+
+    pub fn run(&mut self) -> Result<Vec<Token>, TokenError> {
+        let mut tokens = Vec::new();
+        while !self.is_at_end() {
+            if let Some(token) = self.scan_token() {
+                tokens.push(token);
+            }
+        }
+        Ok(tokens)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn test_tokenization_paren() {
+        let input = "(()";
+        let expected_output = vec![
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::RightParen, ")", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_tokenization_brace() {
+        let input = "{{}}";
+        let expected_output = vec![
+            Token::new(TokenType::LeftBrace, "{", None, 1),
+            Token::new(TokenType::LeftBrace, "{", None, 1),
+            Token::new(TokenType::RightBrace, "}", None, 1),
+            Token::new(TokenType::RightBrace, "}", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_single_char_tokens() {
+        let input = "(){}*.+/-";
+        let expected_output = vec![
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::RightParen, ")", None, 1),
+            Token::new(TokenType::LeftBrace, "{", None, 1),
+            Token::new(TokenType::RightBrace, "}", None, 1),
+            Token::new(TokenType::Star, "*", None, 1),
+            Token::new(TokenType::Dot, ".", None, 1),
+            Token::new(TokenType::Plus, "+", None, 1),
+            Token::new(TokenType::Slash, "/", None, 1),
+            Token::new(TokenType::Minus, "-", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_bad_tokens() {
+        let input = ",.$(#$$$$&&&((";
+        let expected_output = vec![
+            Token::new(TokenType::Comma, ",", None, 1),
+            Token::new(TokenType::Dot, ".", None, 1),
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::LeftParen, "(", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_double_char_tokens() {
+        let input = "==/==!=>=<=";
+        let expected_output = vec![
+            Token::new(TokenType::EqualEqual, "==", None, 1),
+            Token::new(TokenType::Slash, "/", None, 1),
+            Token::new(TokenType::EqualEqual, "==", None, 1),
+            Token::new(TokenType::BangEqual, "!=", None, 1),
+            Token::new(TokenType::GreaterEqual, ">=", None, 1),
+            Token::new(TokenType::LessEqual, "<=", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_comment() {
+        let input = "// This is a comment";
+        let expected_output = Vec::new();
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+
+    #[test]
+    fn test_comments_with_newline() {
+        let input = "\
+        // This is a comment
+        (/)"
+        .to_string();
+        let expected_output = vec![
+            Token::new(TokenType::LeftParen, "(", None, 1),
+            Token::new(TokenType::Slash, "/", None, 1),
+            Token::new(TokenType::RightParen, ")", None, 1),
+        ];
+
+        let mut scanner = Scanner::new(input.to_string());
+        let tokens = scanner.run().unwrap();
+
+        assert_eq!(tokens, expected_output);
+    }
+}
