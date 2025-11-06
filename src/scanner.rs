@@ -26,7 +26,7 @@ impl Scanner {
     }
     fn scan_token(&mut self) -> Option<Token> {
         let c = self.source.chars().nth(self.current)?;
-        dbg!((c, self.current));
+        // dbg!((c, self.current));
         self.current += 1;
 
         if c == '\n' {
@@ -35,19 +35,19 @@ impl Scanner {
         }
 
         if c.is_whitespace() {
-            dbg!("Skipping whitespace");
+            // dbg!("Skipping whitespace");
             return None;
         }
 
         if c == '/' {
-            dbg!("Found slash");
+            // dbg!("Found slash");
             if self.peek_one() == Some('/') {
-                dbg!("Found Comment");
+                // dbg!("Found Comment");
                 self.advance_until('\n');
-                dbg!(self.current);
+                // dbg!(self.current);
                 return None;
             }
-            dbg!("Is not a comment");
+            // dbg!("Is not a comment");
         }
 
         if !c.is_alphanumeric() {
@@ -66,10 +66,10 @@ impl Scanner {
 
     fn advance_until(&mut self, delimiter: char) {
         while !self.is_at_end() && self.peek_one() != Some(delimiter) {
-            dbg!(self.current, self.peek_one().unwrap_or('~'));
+            // dbg!(self.current, self.peek_one().unwrap_or('~'));
             self.current += 1;
         }
-        self.line += 1;
+        // self.line += 1;
     }
 
     fn peek_one(&self) -> Option<char> {
@@ -249,14 +249,13 @@ mod tests {
 
     #[test]
     fn test_comments_with_newline() {
-        let input = "\
-        // This is a comment
+        let input = "// This is a comment
         (/)"
         .to_string();
         let expected_output = vec![
-            Token::new(TokenType::LeftParen, "(", None, 3),
-            Token::new(TokenType::Slash, "/", None, 3),
-            Token::new(TokenType::RightParen, ")", None, 3),
+            Token::new(TokenType::LeftParen, "(", None, 2),
+            Token::new(TokenType::Slash, "/", None, 2),
+            Token::new(TokenType::RightParen, ")", None, 2),
         ];
 
         let mut scanner = Scanner::new(input.to_string());
