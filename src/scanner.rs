@@ -33,10 +33,48 @@ impl<'a> Scanner<'a> {
             .unwrap_or(self.source.len())
     }
 
+    fn advance(&mut self) {
+        self.current += 1;
+    }
+
+    fn advance_until_whitespace(&mut self) -> bool {
+        while !self.is_at_end() && !self.peek_one().unwrap_or('~').is_whitespace() {
+            dbg!(self.current, self.peek_one().unwrap_or('~'));
+            self.current += 1;
+        }
+        true
+    }
+
+    fn advance_until(&mut self, delimiter: char) -> bool {
+        while !self.is_at_end() && self.peek_one() != Some(delimiter) {
+            self.current += 1;
+        }
+        if self.is_at_end() {
+            false
+        } else {
+            true
+        }
+    }
+
+    fn peek_one(&self) -> Option<char> {
+        self.source.chars().nth(self.current + 1)
+    }
+
+    fn is_at_end(&self) -> bool {
+        self.current >= self.source.len()
+    }
+
+    fn if_match_advance(&mut self, expected: char) -> bool {
+        if self.peek_one() == Some(expected) {
+            self.current += 1;
+            true
+        } else {
+            false
+        }
+    }
     fn scan_token(&mut self) -> Option<Token<'a>> {
         let c = self.source.chars().nth(self.current)?;
-        // dbg!((c, self.current));
-        self.current += 1;
+        dbg!((c, self.current));
 
         if c == '\n' {
             self.line += 1;
@@ -44,16 +82,16 @@ impl<'a> Scanner<'a> {
         }
 
         if c.is_whitespace() {
-            // dbg!("Skipping whitespace");
+            dbg!("Skipping whitespace");
             return None;
         }
 
         if c == '/' {
-            // dbg!("Found slash");
+            dbg!("Found slash");
             if self.peek_one() == Some('/') {
-                // dbg!("Found Comment");
+                dbg!("Found Comment");
                 self.advance_until('\n');
-                // dbg!(self.current);
+                dbg!(self.current);
                 return None;
             }
             // dbg!("Is not a comment");
@@ -82,6 +120,7 @@ impl<'a> Scanner<'a> {
         }
 
         if !c.is_alphanumeric() {
+            // dbg!("not alphanumeric", c);
             match self.scan_non_alphanumeric(c, self.line) {
                 Ok(tok) => Some(tok),
                 Err(e) => {
@@ -96,16 +135,12 @@ impl<'a> Scanner<'a> {
     }
 
     fn scan_number(&mut self) -> Result<Token<'a>, TokenError> {
-        // `self.current` is at the first char *after* the opening quote.
         let start_char = self.current;
         let found = self.advance_until_whitespace();
-        dbg!(start_char);
-        dbg!(found);
-        dbg!(self.current);
 
         if found {
             // Inner content is from start_char .. self.current (char positions)
-            let inner_start = self.byte_index_at_char(start_char - 1);
+            let inner_start = self.byte_index_at_char(start_char);
             let inner_end = self.byte_index_at_char(self.current);
             let inner: &'a str = &self.source[inner_start..inner_end];
 
@@ -121,10 +156,11 @@ impl<'a> Scanner<'a> {
         let start_char = self.current;
         let found = self.advance_until('"');
 
+        dbg!(found);
         if found {
             // Inner content is from start_char .. self.current (char positions)
-            let inner_start = self.byte_index_at_char(start_char);
-            let inner_end = self.byte_index_at_char(self.current);
+            let inner_start = self.byte_index_at_char(start_char + 1);
+            let inner_end = self.byte_index_at_char(self.current + 1);
             let inner: &'a str = &self.source[inner_start..inner_end];
 
             // Now skip the closing quote
@@ -132,8 +168,8 @@ impl<'a> Scanner<'a> {
 
             // Full lexeme includes quotes: opening is at (start_char - 1),
             // current is now one char past the closing quote.
-            let lex_start = self.byte_index_at_char(start_char - 1);
-            let lex_end = self.byte_index_at_char(self.current);
+            let lex_start = self.byte_index_at_char(start_char);
+            let lex_end = self.byte_index_at_char(self.current + 1);
             let lexeme: &'a str = &self.source[lex_start..lex_end];
 
             Ok(Token::new(
@@ -144,46 +180,6 @@ impl<'a> Scanner<'a> {
             ))
         } else {
             Err(TokenError::UndefinedNumber { line: self.line })
-        }
-    }
-
-    fn advance_until(&mut self, delimiter: char) -> bool {
-        while !self.is_at_end() && self.peek_one() != Some(delimiter) {
-            // dbg!(self.current, self.peek_one().unwrap_or('~'));
-            self.current += 1;
-        }
-        if self.is_at_end() {
-            false
-        } else {
-            true
-        }
-    }
-    fn advance_until_whitespace(&mut self) -> bool {
-        while !self.is_at_end() && !self.peek_one().unwrap_or('~').is_whitespace() {
-            dbg!(self.current, self.peek_one().unwrap_or('~'));
-            self.current += 1;
-        }
-        true
-    }
-
-    fn peek_one(&self) -> Option<char> {
-        if self.is_at_end() {
-            None
-        } else {
-            Some(self.source.chars().nth(self.current)?)
-        }
-    }
-
-    fn is_at_end(&self) -> bool {
-        self.current >= self.source.len()
-    }
-
-    fn if_match_advance(&mut self, expected: char) -> bool {
-        if self.peek_one() == Some(expected) {
-            self.current += 1;
-            true
-        } else {
-            false
         }
     }
 
@@ -200,7 +196,6 @@ impl<'a> Scanner<'a> {
             Ok(Token::new(single.0, single.1, None, line))
         }
     }
-
     fn scan_non_alphanumeric(&mut self, c: char, line: usize) -> Result<Token<'a>, TokenError> {
         match c {
             '(' => Ok(Token::new(TokenType::LeftParen, "(", None, line)),
@@ -248,6 +243,7 @@ impl<'a> Scanner<'a> {
             if let Some(token) = self.scan_token() {
                 tokens.push(token);
             }
+            self.advance();
         }
         Ok(tokens)
     }
